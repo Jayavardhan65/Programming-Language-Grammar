@@ -62,7 +62,8 @@ app.post('/api/track',async(req,res)=>{
 app.post('/api/admin/login',authLimit,async(req,res)=>{
  const email=safe(req.body?.email,254).toLowerCase(),password=safe(req.body?.password,200);
  const expectedEmail=process.env.ADMIN_EMAIL.toLowerCase();
- const valid=email===expectedEmail&&await bcrypt.compare(password,await bcrypt.hash(process.env.ADMIN_PASSWORD,10)).catch(()=>false);
+ const admin=await Admin.findOne({email:expectedEmail});
+ const valid=email===expectedEmail&&!!admin&&await bcrypt.compare(password,admin.passwordHash);
  if(!valid)return res.status(401).json({error:'Invalid credentials'});
  const token=jwt.sign({sub:email,role:'admin'},process.env.JWT_SECRET,{expiresIn:'8h'});
  res.json({token,expiresIn:28800});
