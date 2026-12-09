@@ -23,15 +23,28 @@ function parseGrammar(source){
 }
 function tokenize(input){const out=[];let i=0;while(i<input.length){if(/\s/.test(input[i])){i++;continue;}const rest=input.slice(i);const m=rest.match(/^[A-Za-z_][A-Za-z0-9_]*/)||rest.match(/^\d+(?:\.\d+)?/)||rest.match(/^[=+*/();-]/);if(!m)throw Error(`Unexpected character "${input[i]}" at position ${i+1}.`);const v=m[0];out.push(/^[A-Za-z_]/.test(v)?'id':/^\d/.test(v)?'num':v);i+=v.length;}return out;}
 function validate(input,grammarText){
- const rules=parseGrammar(grammarText),tokens=tokenize(input),nts=Object.keys(rules),maxSteps=12000,maxDepth=Math.max(24,tokens.length*4+8);let steps=0,explored=0,answer=null;
- function visit(symbols,trace,depth){if(answer||++steps>maxSteps||depth>maxDepth)return;
-  if(symbols.length===tokens.length&&symbols.every((s,i)=>!nts.includes(s)&&s===tokens[i])){answer=trace;return;}
-  let terminalCount=0;for(let i=0;i<symbols.length;i++){if(!nts.includes(symbols[i])){if(i>=tokens.length||symbols[i]!==tokens[i])return;terminalCount++;}}
-  if(terminalCount>tokens.length||symbols.length>tokens.length+maxDepth)return;
-  const idx=symbols.findIndex(s=>nts.includes(s));if(idx<0)return;const nt=symbols[idx];
-  for(const prod of rules[nt]){explored++;const next=[...symbols.slice(0,idx),...prod,...symbols.slice(idx+1)];if(next.length>tokens.length+maxDepth)continue;visit(next,[...trace,`${symbols.join(' ')}  ⇒  ${next.join(' ')}`],depth+1);if(answer)return;}
+ const rules=parseGrammar(grammarText),tokens=tokenize(input),nts=Object.keys(rules);
+ const maxStates=50000,maxDepth=tokens.length*6+24,maxSymbols=tokens.length+10;
+ const queue=[{symbols:['S'],trace:['S'],depth:0}],seen=new Set(['S']);
+ let head=0,explored=0,answer=null;
+ while(head<queue.length&&head<maxStates){
+  const current=queue[head++],symbols=current.symbols,idx=symbols.findIndex(s=>nts.includes(s));
+  if(idx<0){if(symbols.length===tokens.length&&symbols.every((s,i)=>s===tokens[i])){answer=current.trace;break;}continue;}
+  let prefixMatches=true;
+  for(let i=0;i<idx;i++){if(i>=tokens.length||symbols[i]!==tokens[i]){prefixMatches=false;break;}}
+  if(!prefixMatches||current.depth>=maxDepth||symbols.length>maxSymbols)continue;
+  const nt=symbols[idx];
+  for(const prod of rules[nt]){
+   explored++;
+   const next=[...symbols.slice(0,idx),...prod,...symbols.slice(idx+1)];
+   if(next.length>maxSymbols)continue;
+   const key=next.join('\\u0001');
+   if(seen.has(key))continue;
+   seen.add(key);
+   queue.push({symbols:next,trace:[...current.trace,`${symbols.join(' ')}  ⇒  ${next.join(' ')}`],depth:current.depth+1});
+  }
  }
- visit(['S'],['S'],0);return{accepted:!!answer,trace:answer||[],tokens,explored,steps};
+ return{accepted:!!answer,trace:answer||[],tokens,explored,steps:head};
 }
 function App(){
  const[page,setPage]=useState('Home'),[mobile,setMobile]=useState(false),[grammar,setGrammar]=useState(DEFAULT_GRAMMAR),[input,setInput]=useState('total = 8 + 12;'),[result,setResult]=useState(null),[error,setError]=useState('');
