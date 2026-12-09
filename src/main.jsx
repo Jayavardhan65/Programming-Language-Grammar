@@ -24,7 +24,7 @@ function parseGrammar(source){
 function tokenize(input){const out=[];let i=0;while(i<input.length){if(/\s/.test(input[i])){i++;continue;}const rest=input.slice(i);const m=rest.match(/^[A-Za-z_][A-Za-z0-9_]*/)||rest.match(/^\d+(?:\.\d+)?/)||rest.match(/^[=+*/();-]/);if(!m)throw Error(`Unexpected character "${input[i]}" at position ${i+1}.`);const v=m[0];out.push(/^[A-Za-z_]/.test(v)?'id':/^\d/.test(v)?'num':v);i+=v.length;}return out;}
 function validate(input,grammarText){
  const rules=parseGrammar(grammarText),tokens=tokenize(input),nts=Object.keys(rules);
- const maxStates=50000,maxDepth=tokens.length*6+24,maxSymbols=tokens.length+10;
+ const maxStates=100000,maxDepth=tokens.length*6+24,maxSymbols=tokens.length+10;
  const queue=[{symbols:['S'],trace:['S'],depth:0}],seen=new Set(['S']);
  let head=0,explored=0,answer=null;
  while(head<queue.length&&head<maxStates){
@@ -34,7 +34,7 @@ function validate(input,grammarText){
   for(let i=0;i<idx;i++){if(i>=tokens.length||symbols[i]!==tokens[i]){prefixMatches=false;break;}}
   if(!prefixMatches||current.depth>=maxDepth||symbols.length>maxSymbols)continue;
   const nt=symbols[idx];
-  for(const prod of rules[nt]){
+  const productions=[...rules[nt]].sort((a,b)=>Number(a[0]===nt)-Number(b[0]===nt));\n  for(const prod of productions){
    explored++;
    const next=[...symbols.slice(0,idx),...prod,...symbols.slice(idx+1)];
    if(next.length>maxSymbols)continue;
