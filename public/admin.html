@@ -10,7 +10,7 @@
 <section class="panel"><h2>Visitor fingerprints and activity</h2><p class="fine">Fingerprints are pseudonymous identifiers, not a person's identity. Each row shows the latest activity summary.</p><div class="scroll"><table><thead><tr><th>IP fingerprint</th><th>Visitor ID</th><th>Events</th><th>Pages</th><th>Device / browser</th><th>Last seen</th></tr></thead><tbody id="visitorRows"></tbody></table></div></section>
 <section class="panel" style="margin-top:14px"><h2>Recent events</h2><div class="scroll"><table><thead><tr><th>Time</th><th>Event</th><th>Page</th><th>Visitor</th><th>Referrer</th><th>Device</th></tr></thead><tbody id="activityRows"></tbody></table></div></section>
 </main><script>
-const API='__API_URL__';let token=sessionStorage.getItem('grammar_admin_token');
+const API='https://grammar-lab-analytics-api.onrender.com';let token=sessionStorage.getItem('grammar_admin_token');
 const $=id=>document.getElementById(id),fmt=x=>new Date(x).toLocaleString();
 function auth(){return {'Authorization':'Bearer '+token}}
 async function request(path){const r=await fetch(API+path,{headers:auth()});if(r.status===401){logout();throw Error('Session expired')}if(!r.ok)throw Error('Request failed');return r.json()}
