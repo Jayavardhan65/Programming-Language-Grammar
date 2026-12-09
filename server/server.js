@@ -8,7 +8,8 @@ import jwt from 'jsonwebtoken';
 import { createHmac, randomUUID } from 'node:crypto';
 
 const required=['MONGODB_URI','JWT_SECRET','IP_HASH_SECRET','ADMIN_EMAIL','ADMIN_PASSWORD'];
-for (const key of required) if (!process.env[key]) { console.error('Missing required environment variable:',key); process.exit(1); }
+const missingConfig=required.filter(key=>!process.env[key]);
+if(missingConfig.length) console.warn('Analytics API awaiting configuration:',missingConfig.join(', '));
 const app=express();
 const PORT=process.env.PORT||10000;
 const allowed=(process.env.ALLOWED_ORIGINS||'https://programming-language-grammar.onrender.com').split(',').map(s=>s.trim());
@@ -47,7 +48,8 @@ function requireAuth(req,res,next){
  try{req.admin=jwt.verify(token,process.env.JWT_SECRET);next();}
  catch{return res.status(401).json({error:'Authentication required'});}
 }
-app.get('/health',(_,res)=>res.json({ok:true,service:'grammar-lab-analytics'}));
+app.get('/health',(_,res)=>res.json({ok:true,service:'grammar-lab-analytics',configured:missingConfig.length===0}));
+app.use('/api', (req,res,next)=>missingConfig.length?res.status(503).json({error:'Analytics API is awaiting administrator configuration'}):next());
 app.post('/api/track',async(req,res)=>{
  try{
   const b=req.body||{},visitorId=safe(b.visitorId,80),page=safe(b.page,180),event=safe(b.event||'page_view',50);
@@ -92,8 +94,13 @@ app.get('/api/admin/export',requireAuth,async(req,res)=>{
  res.setHeader('Content-Type','text/csv');res.setHeader('Content-Disposition','attachment; filename="grammar-lab-analytics.csv"');res.send(csv);
 });
 app.use((err,req,res,next)=>{console.error(err.message);res.status(500).json({error:'Server error'});});
-mongoose.connect(process.env.MONGODB_URI).then(async()=>{
- const email=process.env.ADMIN_EMAIL.toLowerCase();
- await Admin.updateOne({email},{$set:{email,passwordHash:await bcrypt.hash(process.env.ADMIN_PASSWORD,12)}},{upsert:true});
- app.listen(PORT,()=>console.log('Analytics API listening on',PORT));
-}).catch(e=>{console.error('MongoDB connection failed:',e.message);process.exit(1);});
+app.listen(PORT,async()=>{
+ console.log('Analytics API listening on',PORT);
+ if(missingConfig.length)return;
+ try{
+  await mongoose.connect(process.env.MONGODB_URI);
+  const email=process.env.ADMIN_EMAIL.toLowerCase();
+  await Admin.updateOne({email},{$set:{email,passwordHash:await bcrypt.hash(process.env.ADMIN_PASSWORD,12)}},{upsert:true});
+  console.log('MongoDB connected and admin account provisioned');
+ }catch(e){console.error('MongoDB connection failed:',e.message);}
+});
