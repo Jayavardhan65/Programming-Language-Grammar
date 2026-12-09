@@ -34,7 +34,8 @@ function validate(input,grammarText){
   for(let i=0;i<idx;i++){if(i>=tokens.length||symbols[i]!==tokens[i]){prefixMatches=false;break;}}
   if(!prefixMatches||current.depth>=maxDepth||symbols.length>maxSymbols)continue;
   const nt=symbols[idx];
-  const productions=[...rules[nt]].sort((a,b)=>Number(a[0]===nt)-Number(b[0]===nt));\n  for(const prod of productions){
+  const productions=[...rules[nt]].sort((a,b)=>Number(a[0]===nt)-Number(b[0]===nt));
+  for(const prod of productions){
    explored++;
    const next=[...symbols.slice(0,idx),...prod,...symbols.slice(idx+1)];
    if(next.length>maxSymbols)continue;
